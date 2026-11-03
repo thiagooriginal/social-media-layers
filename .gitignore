@@ -31,3 +31,10 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Security and Database Backups (PII / LGPD Protection)
+supabase/backups/
+*.backup.json
+.env.production
+.env.local
+

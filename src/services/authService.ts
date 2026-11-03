@@ -1,4 +1,5 @@
 import { supabase } from "../integrations/supabase/client";
+import { registerUserSchema } from "../lib/securityValidation";
 
 export interface UserProfile {
   id: string;
@@ -744,14 +745,24 @@ export async function registerUser(data: {
   venueCategory?: "baladas" | "restaurantes" | "moteis";
   neighborhood?: string;
 }): Promise<{ success: boolean; user?: UserProfile; error?: string }> {
-  const cleanEmail = data.email.toLowerCase().trim();
+  // OWASP ASVS V5: Validação rigorosa e sanitização no servidor
+  const validation = registerUserSchema.safeParse(data);
+  if (!validation.success) {
+    return {
+      success: false,
+      error: validation.error.issues[0]?.message || "Dados de cadastro inválidos.",
+    };
+  }
+  const cleanData = validation.data;
+  const cleanEmail = cleanData.email;
+
   try {
-    // Strictly prevent client role injection — only 'partner' or 'user' allowed
-    const userRole: "user" | "partner" = data.role === "partner" ? "partner" : "user";
-    const passwordToUse = data.password && data.password.length >= 6 ? data.password : "RadarRole@2025!";
+    // Strictly prevent client role injection — only 'partner' or 'user' allowed (schema already enforces this)
+    const userRole: "user" | "partner" = cleanData.role === "partner" ? "partner" : "user";
+    const passwordToUse = cleanData.password && cleanData.password.length >= 6 ? cleanData.password : "RadarRole@2025!";
 
     // Rigorous CPF check: strictly prevent duplicate registration by CPF for different users
-    const cleanCpf = data.cpf ? data.cpf.replace(/\D/g, "") : "";
+    const cleanCpf = cleanData.cpf ? cleanData.cpf.replace(/\D/g, "") : "";
     if (cleanCpf && cleanCpf.length === 11) {
       const cpfExists = await isCpfRegistered(cleanCpf, cleanEmail);
       if (cpfExists) {
@@ -772,14 +783,14 @@ export async function registerUser(data: {
         password: passwordToUse,
         options: {
           data: {
-            name: data.name.trim(),
-            whatsapp: data.whatsapp.trim(),
-            cpf: data.cpf?.trim() || null,
-            phone_verified: Boolean(data.phoneVerified),
+            name: cleanData.name,
+            whatsapp: cleanData.whatsapp,
+            cpf: cleanData.cpf || null,
+            phone_verified: Boolean(cleanData.phoneVerified),
             role: userRole,
-            business_name: data.businessName?.trim() || null,
-            venue_category: data.venueCategory || null,
-            neighborhood: data.neighborhood?.trim() || null,
+            business_name: cleanData.businessName || null,
+            venue_category: cleanData.venueCategory || null,
+            neighborhood: cleanData.neighborhood || null,
           },
         },
       });

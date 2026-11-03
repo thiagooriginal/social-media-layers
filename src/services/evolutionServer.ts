@@ -15,25 +15,53 @@ interface EvolutionRequestPayload {
   text?: string;
 }
 
-function normalizeUrl(url: string): string {
+function validateSafeUrl(url: string): { safe: boolean; cleanUrl: string; error?: string } {
   let clean = (url || "").trim();
-  if (!clean) return "";
+  if (!clean) return { safe: false, cleanUrl: "", error: "URL da Evolution API não informada." };
   if (!clean.startsWith("http://") && !clean.startsWith("https://")) {
     clean = "https://" + clean;
   }
-  return clean.replace(/\/+$/, "");
+  try {
+    const parsed = new URL(clean);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return { safe: false, cleanUrl: "", error: "Protocolo inválido. Apenas HTTP/S permitidos." };
+    }
+    const host = parsed.hostname.toLowerCase();
+    // Bloqueio rigoroso contra SSRF (Server-Side Request Forgery)
+    if (
+      host === "localhost" ||
+      host === "127.0.0.1" ||
+      host === "::1" ||
+      host === "0.0.0.0" ||
+      host.endsWith(".localhost") ||
+      host === "metadata.google.internal" ||
+      host.startsWith("169.254.") || // Cloud metadata AWS/GCP
+      host.startsWith("10.") ||       // RFC 1918
+      host.startsWith("192.168.") ||  // RFC 1918
+      /^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(host) // RFC 1918
+    ) {
+      return {
+        safe: false,
+        cleanUrl: "",
+        error: "Acesso a endereços locais ou IPs privados bloqueado por política de segurança (SSRF).",
+      };
+    }
+    return { safe: true, cleanUrl: clean.replace(/\/+$/, "") };
+  } catch {
+    return { safe: false, cleanUrl: "", error: "URL malformada." };
+  }
 }
 
 export const evolutionProxyServerFn = createServerFn()
   .validator((data: EvolutionRequestPayload) => data)
   .handler(async ({ data }) => {
     const { action, apiUrl, apiKey, instanceName, phone, text } = data;
-    const base = normalizeUrl(apiUrl);
-    const instance = (instanceName || "radar-role").trim();
-
-    if (!base) {
-      return { success: false, error: "URL da Evolution API não informada." };
+    const urlCheck = validateSafeUrl(apiUrl);
+    if (!urlCheck.safe) {
+      return { success: false, error: urlCheck.error };
     }
+    const base = urlCheck.cleanUrl;
+    const instance = (instanceName || "radar-role").trim();
 
     const headers: Record<string, string> = {
       "Content-Type": "application/json",

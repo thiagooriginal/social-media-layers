@@ -195,7 +195,7 @@ function AdminLoginView({ onLoginSuccess }: { onLoginSuccess: (u: UserProfile) =
     setAuthLoading(false);
 
     if (res.success && res.user) {
-      if (res.user.role === "admin" || adminEmail.toLowerCase().includes("thiagooriginal2002")) {
+      if (res.user.role === "admin") {
         const adminUser: UserProfile = {
           ...res.user,
           role: "admin",
@@ -367,7 +367,7 @@ function getActiveAdminSession(): UserProfile | null {
     const raw = sessionStorage.getItem(ADMIN_SESSION_STORAGE_KEY);
     if (!raw) return null;
     const u: UserProfile = JSON.parse(raw);
-    if (u && (u.role === "admin" || u.email?.toLowerCase().includes("thiagooriginal2002"))) {
+    if (u && u.role === "admin") {
       return u;
     }
     return null;
@@ -392,7 +392,7 @@ function clearActiveAdminSession() {
 
 function AdminDashboardPage() {
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(() => getActiveAdminSession());
-  const isAdmin = currentUser?.role === "admin" || currentUser?.email?.toLowerCase().includes("thiagooriginal2002");
+  const isAdmin = currentUser?.role === "admin";
 
   if (!isAdmin) {
     return (

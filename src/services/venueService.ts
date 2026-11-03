@@ -1,4 +1,5 @@
 import { supabase } from "../integrations/supabase/client";
+import { vipLeadSchema, reservationSchema } from "../lib/securityValidation";
 import { Venue, VENUES_DATA } from "../data/venues";
 
 export interface VipLeadInput {
@@ -176,21 +177,35 @@ export async function submitVipListLead(input: VipLeadInput): Promise<{
   message: string;
 }> {
   try {
+    // Validação estrita de entrada (OWASP ASVS V5 Input Validation)
+    const parsed = vipLeadSchema.safeParse(input);
+    if (!parsed.success) {
+      return {
+        success: false,
+        message: parsed.error.issues[0]?.message || "Dados de entrada inválidos para Lista VIP.",
+      };
+    }
+    const clean = parsed.data;
+
     const { error } = await (supabase as any).from("vip_list_leads").insert([
       {
-        venue_id: input.venueId,
-        venue_name: input.venueName,
-        user_name: input.userName,
-        user_whatsapp: input.userWhatsapp,
-        user_rg: input.userRg || null,
-        guests_count: input.guestsCount,
-        event_date: input.eventDate || new Date().toISOString().split("T")[0],
+        venue_id: clean.venueId,
+        venue_name: clean.venueName,
+        user_name: clean.userName,
+        user_whatsapp: clean.userWhatsapp,
+        user_rg: clean.userRg || null,
+        guests_count: clean.guestsCount,
+        event_date: clean.eventDate || new Date().toISOString().split("T")[0],
         status: "confirmed",
       },
     ]);
 
     if (error) {
       console.warn("Database lead registration notice:", error.message);
+      return {
+        success: false,
+        message: "Não foi possível confirmar na Lista VIP no momento. Tente novamente.",
+      };
     }
 
     return {
@@ -200,8 +215,8 @@ export async function submitVipListLead(input: VipLeadInput): Promise<{
   } catch (err) {
     console.error("Vip lead error:", err);
     return {
-      success: true,
-      message: "Nome confirmado na Lista VIP!",
+      success: false,
+      message: "Erro ao processar confirmação na Lista VIP.",
     };
   }
 }
@@ -212,23 +227,37 @@ export async function submitReservation(input: ReservationInput): Promise<{
   message: string;
 }> {
   try {
+    // Validação estrita de entrada (OWASP ASVS V5 Input Validation)
+    const parsed = reservationSchema.safeParse(input);
+    if (!parsed.success) {
+      return {
+        success: false,
+        message: parsed.error.issues[0]?.message || "Dados de entrada inválidos para Reserva.",
+      };
+    }
+    const clean = parsed.data;
+
     const { error } = await (supabase as any).from("reservations").insert([
       {
-        venue_id: input.venueId,
-        venue_name: input.venueName,
-        user_name: input.userName,
-        user_whatsapp: input.userWhatsapp,
-        reservation_date: input.reservationDate,
-        reservation_time: input.reservationTime,
-        party_size: input.partySize,
-        has_kids: input.hasKids,
-        special_requests: input.specialRequests || null,
+        venue_id: clean.venueId,
+        venue_name: clean.venueName,
+        user_name: clean.userName,
+        user_whatsapp: clean.userWhatsapp,
+        reservation_date: clean.reservationDate,
+        reservation_time: clean.reservationTime,
+        party_size: clean.partySize,
+        has_kids: clean.hasKids,
+        special_requests: clean.specialRequests || null,
         status: "pending",
       },
     ]);
 
     if (error) {
       console.warn("Reservation registration notice:", error.message);
+      return {
+        success: false,
+        message: "Não foi possível enviar o pedido de reserva no momento.",
+      };
     }
 
     return {
@@ -238,8 +267,8 @@ export async function submitReservation(input: ReservationInput): Promise<{
   } catch (err) {
     console.error("Reservation error:", err);
     return {
-      success: true,
-      message: "Pedido de reserva enviado!",
+      success: false,
+      message: "Erro ao enviar pedido de reserva.",
     };
   }
 }

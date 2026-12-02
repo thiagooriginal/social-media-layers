@@ -2,7 +2,11 @@ import { SQL } from "bun";
 import * as fs from "fs";
 import * as path from "path";
 
-const password = process.env.DATABASE_PASSWORD || "On_agencia_2002";
+const password = process.env.DATABASE_PASSWORD;
+if (!password) {
+  console.error("ERRO: DATABASE_PASSWORD deve ser fornecido via variável de ambiente.");
+  process.exit(1);
+}
 const projectRef = process.env.SUPABASE_PROJECT_ID || "oacupgyopcjnrjncjcra";
 
 const connStr = `postgresql://postgres.${projectRef}:${encodeURIComponent(password)}@aws-0-sa-east-1.pooler.supabase.com:6543/postgres`;

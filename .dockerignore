@@ -5,3 +5,12 @@ dist
 .env.local
 .DS_Store
 *.log
+
+# Security (Fase 002): never ship maintenance scripts, audit material or tests in the runtime image.
+# NOTE: .env is intentionally NOT ignored here: Vite reads the VITE_* (publishable) values from it at build time.
+scripts
+supabase
+supabase_schema.sql
+tests
+.github
+.lovable

@@ -8,6 +8,8 @@ dist
 
 # Security (Fase 002): never ship maintenance scripts, audit material or tests in the runtime image.
 # NOTE: .env is intentionally NOT ignored here: Vite reads the VITE_* (publishable) values from it at build time.
+# It only exists in the Dockerfile build stage; the final runtime image copies just .output + server files.
+.env.*
 scripts
 supabase
 supabase_schema.sql

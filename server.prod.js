@@ -1,6 +1,6 @@
 import app from "./.output/server/index.mjs";
 import { join } from "path";
-import { existsSync, statSync } from "fs";
+import { resolveStaticFile } from "./static-path.js";
 
 const PORT = Number(process.env.PORT) || 8080;
 const PUBLIC_DIR = join(process.cwd(), ".output/public");
@@ -10,25 +10,22 @@ Bun.serve({
   hostname: "0.0.0.0",
   async fetch(req) {
     const url = new URL(req.url);
-    const decodedPath = decodeURIComponent(url.pathname);
-    const filePath = join(PUBLIC_DIR, decodedPath);
 
-    // Serve static file if it exists in .output/public
-    if (decodedPath !== "/" && existsSync(filePath)) {
-      try {
-        if (statSync(filePath).isFile()) {
-          return new Response(Bun.file(filePath));
-        }
-      } catch {}
+    // Serve static file only if it resolves to a regular file INSIDE .output/public
+    // (fail-closed: encoded traversal like ..%2f, dotfiles, symlinks out -> falls through to SSR)
+    if (url.pathname !== "/") {
+      const filePath = resolveStaticFile(PUBLIC_DIR, url.pathname);
+      if (filePath) {
+        return new Response(Bun.file(filePath));
+      }
     }
 
     // SSR request handler with Cloudflare ASSETS shim for Nitro
     return app.fetch(req, {
       ASSETS: {
         fetch: async (r) => {
-          const u = new URL(r.url);
-          const f = join(PUBLIC_DIR, decodeURIComponent(u.pathname));
-          if (existsSync(f) && statSync(f).isFile()) {
+          const f = resolveStaticFile(PUBLIC_DIR, new URL(r.url).pathname);
+          if (f) {
             return new Response(Bun.file(f));
           }
           return new Response("Not found", { status: 404 });
